@@ -2,7 +2,9 @@
 
 `#[schema(extensions(...))]` on a named-struct field (added in #1593) only reaches the property's own schema for scalar and tuple fields. For arrays and maps it's applied to the child schemas (`items`, `additionalProperties` / `propertyNames`), and for component fields (referenced or `inline`, nullable or not) and `serde_json::Value` it's dropped. The tables below show each case.
 
-**Repro:** https://github.com/John-Paul-R/utoipa-field-extensions-repro, or inline:
+### Repro
+
+https://github.com/John-Paul-R/utoipa-field-extensions-repro, or inline:
 
 ```rust
 use utoipa::ToSchema;
@@ -32,6 +34,8 @@ struct Probe {
 }
 ```
 
+### Actual
+
 Generated properties (doc comments omitted):
 
 | field | generated result | problem |
@@ -52,41 +56,44 @@ Other field types behave the same way:
 | `serde_json::Value` | `{}` | extension is dropped |
 | `(String, i32)` | `{"type": "array", "prefixItems": [...], "x-marker": true}` | none |
 
-**Expected:** the extension on the property's own schema in every case. For a plain `$ref`, OpenAPI 3.1 allows sibling keywords next to `$ref` (utoipa already puts `description` there), so the extension can sit next to it. That needs an `extensions` field on `utoipa::openapi::schema::Ref`, which currently has none (unlike `Object`, `Array`, `OneOf` and `AllOf`).
+### Expected
 
-Expected properties for `Probe`:
+The extension on the property's own schema in every case (examples below). For a plain `$ref`, OpenAPI 3.1 allows sibling keywords next to `$ref` (utoipa already puts `description` there), so the extension can sit next to it. That needs an `extensions` field on `utoipa::openapi::schema::Ref`, which currently has none (unlike `Object`, `Array`, `OneOf` and `AllOf`).
+
+Array:
 
 ```json
-{
-  "string": { "type": "string", "x-marker": true },
-  "option_string": { "type": ["string", "null"], "x-marker": true },
-  "vec": { "type": "array", "items": { "type": "string" }, "x-marker": true },
-  "option_vec": { "type": ["array", "null"], "items": { "type": "string" }, "x-marker": true },
-  "reference": { "$ref": "#/components/schemas/Color", "x-marker": true },
-  "option_reference": {
-    "oneOf": [{ "$ref": "#/components/schemas/Color" }, { "type": "null" }],
-    "x-marker": true
-  }
-}
+{ "type": "array", "items": { "type": "string" }, "x-marker": true }
 ```
 
-The other field types should follow the same rule, e.g. for `HashMap<String, String>`:
+Nullable reference:
 
 ```json
 {
-  "type": "object",
-  "additionalProperties": { "type": "string" },
-  "propertyNames": { "type": "string" },
+  "oneOf": [{ "$ref": "#/components/schemas/Color" }, { "type": "null" }],
   "x-marker": true
 }
 ```
 
-**Likely cause** (utoipa-gen 6.0.1, `src/component.rs`):
+Plain reference:
+
+```json
+{ "$ref": "#/components/schemas/Color", "x-marker": true }
+```
+
+### Likely cause
+
+In utoipa-gen 6.0.1, `src/component.rs`:
+
 - Arrays: the array branch [pops the array-level features](https://github.com/juhaku/utoipa/blob/utoipa-gen-6.0.1/utoipa-gen/src/component.rs#L1001-L1011) (`max_items`, `nullable`, `title`, ...) and passes the rest to the item schema. `Extensions` isn't popped, so it's applied to `items`.
 - Maps: likewise, the [map branch](https://github.com/juhaku/utoipa/blob/utoipa-gen-6.0.1/utoipa-gen/src/component.rs#L941-L967) passes the remaining features, `Extensions` included, to both the `propertyNames` and `additionalProperties` schemas.
 - References: the [`RefBuilder` / nullable `OneOfBuilder` branch](https://github.com/juhaku/utoipa/blob/utoipa-gen-6.0.1/utoipa-gen/src/component.rs#L1345-L1368) only emits `title`, `default`, `read_only` and `write_only`, so `Extensions` is never emitted. `Ref` also has no `extensions` field to emit it to. The [`inline` branch](https://github.com/juhaku/utoipa/blob/utoipa-gen-6.0.1/utoipa-gen/src/component.rs#L1261-L1290) has the same gap.
 - `serde_json::Value`: the [`Value` branch](https://github.com/juhaku/utoipa/blob/utoipa-gen-6.0.1/utoipa-gen/src/component.rs#L1153-L1163) ignores the remaining features.
 
-**Use case:** marking fields for client generators, e.g. an `Option<Option<T>>` field (serde_with `double_option`), where an explicit `null` means something different from leaving the field out. Many of those fields are enums or lists, so the extension is lost exactly where it's needed.
+### Use case
 
-**Versions:** utoipa 6.0.0, utoipa-gen 6.0.1, and `master` at 262f56f; rustc 1.97 stable (same on nightly).
+Marking fields for client generators, e.g. an `Option<Option<T>>` field (serde_with `double_option`), where an explicit `null` means something different from leaving the field out. Many of those fields are enums or lists, so the extension is lost exactly where it's needed.
+
+### Versions
+
+utoipa 6.0.0, utoipa-gen 6.0.1, and `master` at 262f56f; rustc 1.97 stable (same on nightly).

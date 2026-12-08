@@ -29,23 +29,23 @@ struct Probe {
 
 Generated properties (doc comments omitted):
 
-| field | result |
-|---|---|
-| `string`, `option_string` | `{"type": "string", "x-marker": true}` (correct) |
-| `vec`, `option_vec` | `{"type": "array", "items": {"type": "string", "x-marker": true}}`: on `items` |
-| `reference` | `{"$ref": "#/components/schemas/Color"}`: dropped |
-| `option_reference` | `{"oneOf": [{"$ref": "#/components/schemas/Color"}, {"type": "null"}]}`: dropped |
+| field | generated result | problem |
+|---|---|---|
+| `string`, `option_string` | `{"type": "string", "x-marker": true}` | none |
+| `vec`, `option_vec` | `{"type": "array", "items": {"type": "string", "x-marker": true}}` | extension is on `items`, not the array |
+| `reference` | `{"$ref": "#/components/schemas/Color"}` | extension is dropped |
+| `option_reference` | `{"oneOf": [{"$ref": "#/components/schemas/Color"}, {"type": "null"}]}` | extension is dropped |
 
 Other field types behave the same way:
 
-| field type | result |
-|---|---|
-| `HashMap<String, String>` | `{"type": "object", "additionalProperties": {"type": "string", "x-marker": true}, "propertyNames": {"type": "string", "x-marker": true}}`: on both children |
-| `Vec<Color>` | `{"type": "array", "items": {"$ref": "#/components/schemas/Color"}}`: dropped |
-| `#[schema(inline)] Color` | `{"type": "string", "enum": ["Red", "Green"]}`: dropped |
-| `#[schema(inline)] Option<Color>` | `{"oneOf": [{"type": "string", "enum": [...]}, {"type": "null"}]}`: dropped |
-| `serde_json::Value` | `{}`: dropped |
-| `(String, i32)` | `{"type": "array", "prefixItems": [...], "x-marker": true}` (correct) |
+| field type | generated result | problem |
+|---|---|---|
+| `HashMap<String, String>` | `{"type": "object", "additionalProperties": {"type": "string", "x-marker": true}, "propertyNames": {"type": "string", "x-marker": true}}` | extension is on `additionalProperties` and `propertyNames`, not the object |
+| `Vec<Color>` | `{"type": "array", "items": {"$ref": "#/components/schemas/Color"}}` | extension is dropped |
+| `#[schema(inline)] Color` | `{"type": "string", "enum": ["Red", "Green"]}` | extension is dropped |
+| `#[schema(inline)] Option<Color>` | `{"oneOf": [{"type": "string", "enum": [...]}, {"type": "null"}]}` | extension is dropped |
+| `serde_json::Value` | `{}` | extension is dropped |
+| `(String, i32)` | `{"type": "array", "prefixItems": [...], "x-marker": true}` | none |
 
 **Expected:** the extension on the property's own schema in every case, e.g. `{"type": "array", "items": {...}, "x-marker": true}` and `{"oneOf": [...], "x-marker": true}`. For a plain `$ref`, OpenAPI 3.1 allows sibling keywords next to `$ref` (utoipa already puts `description` there), so `{"$ref": "...", "x-marker": true}` would work. That needs an `extensions` field on `utoipa::openapi::schema::Ref`, which currently has none (unlike `Object`, `Array`, `OneOf` and `AllOf`).
 

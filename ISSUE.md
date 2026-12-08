@@ -1,6 +1,6 @@
-**Title:** Field `extensions` in `ToSchema` land on `items` for arrays and maps, and are dropped for references
+**Title:** `ToSchema` field `extensions` are moved onto child schemas or dropped for non-scalar fields
 
-`#[schema(extensions(...))]` on a named-struct field (added in #1593) only ends up on the property's schema when the field is a scalar (or a tuple). For a `Vec<T>` field the extension is applied to `items` instead of the array, for a map it's applied to `additionalProperties` and `propertyNames`, and for a field whose type is a component (`$ref` or `inline`, nullable or not) or `serde_json::Value` it's dropped entirely.
+`#[schema(extensions(...))]` on a named-struct field (added in #1593) only reaches the property's own schema for scalar and tuple fields. For arrays and maps it's applied to the child schemas (`items`, `additionalProperties` / `propertyNames`), and for component fields (referenced or `inline`, nullable or not) and `serde_json::Value` it's dropped. The tables below show each case.
 
 **Repro:** https://github.com/John-Paul-R/utoipa-field-extensions-repro, or inline:
 

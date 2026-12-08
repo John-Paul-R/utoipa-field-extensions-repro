@@ -14,14 +14,19 @@ enum Color { Red, Green }
 struct Probe {
     #[schema(extensions(("x-marker" = json!(true))))]
     string: String,
+
     #[schema(extensions(("x-marker" = json!(true))))]
     option_string: Option<String>,
+
     #[schema(extensions(("x-marker" = json!(true))))]
     vec: Vec<String>,
+
     #[schema(extensions(("x-marker" = json!(true))))]
     option_vec: Option<Vec<String>>,
+
     #[schema(extensions(("x-marker" = json!(true))))]
     reference: Color,
+
     #[schema(extensions(("x-marker" = json!(true))))]
     option_reference: Option<Color>,
 }

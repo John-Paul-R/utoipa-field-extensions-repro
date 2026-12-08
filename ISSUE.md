@@ -52,7 +52,34 @@ Other field types behave the same way:
 | `serde_json::Value` | `{}` | extension is dropped |
 | `(String, i32)` | `{"type": "array", "prefixItems": [...], "x-marker": true}` | none |
 
-**Expected:** the extension on the property's own schema in every case, e.g. `{"type": "array", "items": {...}, "x-marker": true}` and `{"oneOf": [...], "x-marker": true}`. For a plain `$ref`, OpenAPI 3.1 allows sibling keywords next to `$ref` (utoipa already puts `description` there), so `{"$ref": "...", "x-marker": true}` would work. That needs an `extensions` field on `utoipa::openapi::schema::Ref`, which currently has none (unlike `Object`, `Array`, `OneOf` and `AllOf`).
+**Expected:** the extension on the property's own schema in every case. For a plain `$ref`, OpenAPI 3.1 allows sibling keywords next to `$ref` (utoipa already puts `description` there), so the extension can sit next to it. That needs an `extensions` field on `utoipa::openapi::schema::Ref`, which currently has none (unlike `Object`, `Array`, `OneOf` and `AllOf`).
+
+Expected properties for `Probe`:
+
+```json
+{
+  "string": { "type": "string", "x-marker": true },
+  "option_string": { "type": ["string", "null"], "x-marker": true },
+  "vec": { "type": "array", "items": { "type": "string" }, "x-marker": true },
+  "option_vec": { "type": ["array", "null"], "items": { "type": "string" }, "x-marker": true },
+  "reference": { "$ref": "#/components/schemas/Color", "x-marker": true },
+  "option_reference": {
+    "oneOf": [{ "$ref": "#/components/schemas/Color" }, { "type": "null" }],
+    "x-marker": true
+  }
+}
+```
+
+The other field types should follow the same rule, e.g. for `HashMap<String, String>`:
+
+```json
+{
+  "type": "object",
+  "additionalProperties": { "type": "string" },
+  "propertyNames": { "type": "string" },
+  "x-marker": true
+}
+```
 
 **Likely cause** (utoipa-gen 6.0.1, `src/component.rs`):
 - Arrays: the array branch [pops the array-level features](https://github.com/juhaku/utoipa/blob/utoipa-gen-6.0.1/utoipa-gen/src/component.rs#L1001-L1011) (`max_items`, `nullable`, `title`, ...) and passes the rest to the item schema. `Extensions` isn't popped, so it's applied to `items`.

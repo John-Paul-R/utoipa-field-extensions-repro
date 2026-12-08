@@ -1,6 +1,6 @@
 **Title:** `ToSchema` field `extensions` are moved onto child schemas or dropped for non-scalar fields
 
-`#[schema(extensions(...))]` on a named-struct field (added in #1593) only reaches the property's own schema for scalar and tuple fields. For arrays and maps it's applied to the child schemas (`items`, `additionalProperties` / `propertyNames`), and for component fields (referenced or `inline`, nullable or not) and `serde_json::Value` it's dropped. The tables below show each case.
+`#[schema(extensions(...))]` on a named-struct field (added in #1593) only reaches the property's own schema for scalar and tuple fields. For arrays and maps it's applied to the child schemas (`items`, `additionalProperties` / `propertyNames`), and for component fields (referenced or `inline`, nullable or not) and `serde_json::Value` it's dropped. The examples below show each case.
 
 ### Repro
 
@@ -36,25 +36,55 @@ struct Probe {
 
 ### Actual
 
-Generated properties (doc comments omitted):
+Generated properties for `Probe`:
 
-| field | generated result | problem |
-|---|---|---|
-| `string`, `option_string` | `{"type": "string", "x-marker": true}` | none |
-| `vec`, `option_vec` | `{"type": "array", "items": {"type": "string", "x-marker": true}}` | extension is on `items`, not the array |
-| `reference` | `{"$ref": "#/components/schemas/Color"}` | extension is dropped |
-| `option_reference` | `{"oneOf": [{"$ref": "#/components/schemas/Color"}, {"type": "null"}]}` | extension is dropped |
+```jsonc
+{
+  // correct
+  "string": { "type": "string", "x-marker": true },
+  "option_string": { "type": ["string", "null"], "x-marker": true },
+
+  // extension is on `items`, not the array
+  "vec": { "type": "array", "items": { "type": "string", "x-marker": true } },
+  "option_vec": { "type": ["array", "null"], "items": { "type": "string", "x-marker": true } },
+
+  // extension is dropped
+  "reference": { "$ref": "#/components/schemas/Color" },
+  "option_reference": {
+    "oneOf": [{ "$ref": "#/components/schemas/Color" }, { "type": "null" }]
+  }
+}
+```
 
 Other field types behave the same way:
 
-| field type | generated result | problem |
-|---|---|---|
-| `HashMap<String, String>` | `{"type": "object", "additionalProperties": {"type": "string", "x-marker": true}, "propertyNames": {"type": "string", "x-marker": true}}` | extension is on `additionalProperties` and `propertyNames`, not the object |
-| `Vec<Color>` | `{"type": "array", "items": {"$ref": "#/components/schemas/Color"}}` | extension is dropped |
-| `#[schema(inline)] Color` | `{"type": "string", "enum": ["Red", "Green"]}` | extension is dropped |
-| `#[schema(inline)] Option<Color>` | `{"oneOf": [{"type": "string", "enum": [...]}, {"type": "null"}]}` | extension is dropped |
-| `serde_json::Value` | `{}` | extension is dropped |
-| `(String, i32)` | `{"type": "array", "prefixItems": [...], "x-marker": true}` | none |
+```jsonc
+{
+  // HashMap<String, String>: extension is on `additionalProperties` and `propertyNames`, not the object
+  "map": {
+    "type": "object",
+    "additionalProperties": { "type": "string", "x-marker": true },
+    "propertyNames": { "type": "string", "x-marker": true }
+  },
+
+  // Vec<Color>: extension is dropped
+  "vec_reference": { "type": "array", "items": { "$ref": "#/components/schemas/Color" } },
+
+  // #[schema(inline)] Color: extension is dropped
+  "inline_reference": { "type": "string", "enum": ["Red", "Green"] },
+
+  // #[schema(inline)] Option<Color>: extension is dropped
+  "option_inline_reference": {
+    "oneOf": [{ "type": "string", "enum": ["Red", "Green"] }, { "type": "null" }]
+  },
+
+  // serde_json::Value: extension is dropped
+  "value": {},
+
+  // (String, i32): correct
+  "tuple": { "type": "array", "items": false, "prefixItems": [...], "x-marker": true }
+}
+```
 
 ### Expected
 
